@@ -13,6 +13,11 @@ from .permissions import(
     IsTraveler,
     IsGuideOwner
 )
+from rest_framework_simplejwt.views import TokenObtainPairView
+from .serializers import EmailTokenObtainPairSerializer
+
+class EmailTokenObtainPairView(TokenObtainPairView):
+    serializer_class = EmailTokenObtainPairSerializer
 
 #Travel Guide Viewset
 class TravelGuideViewSet(viewsets.ModelViewSet):
@@ -25,13 +30,26 @@ class TravelGuideViewSet(viewsets.ModelViewSet):
             return TraveleGuideDetailSerializer
         return TravelGuideSerializer
     
-    #Perission Logic
+    def get_user_role(self):
+        user = self.request.user
+        if hasattr(user, 'userprofile'):
+            return user.userprofile.role
+        return None
+    
+    #Permission Logic
     def get_permissions(self):
-        if self.request.user.role == 'ADMIN':
+        user = self.request.user
+        if not user.is_authenticated:
             return [IsAuthenticated()]
-        if self.request.user.role == 'GUIDE':
-            return [IsAuthenticated(), IsGuide(), IsGuideOwner()]
+        if not hasattr(user, 'userprofile'):
+            return [IsAuthenticated()]
+        role = user.userprofile.role
+
+        if role == 'ADMIN':
+            return [IsAuthenticated()]
         
+        if role == 'GUIDE':
+            return [IsAuthenticated(), IsGuide(), IsGuideOwner()]
         #Traveler Is not modify  Guide
         return [IsAuthenticated()]
 
@@ -39,10 +57,14 @@ class TravelGuideViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
 
-        if user.role == 'ADMIN':
+        if not user.is_authenticated or not hasattr(user, 'userprofile'):
+            return TravelGuide.objects.none()
+        role = user.userprofile.role
+
+        if role == 'ADMIN':
             return TravelGuide.objects.all()
         
-        if user.role == 'GUIDE':
+        if role == 'GUIDE':
             return TravelGuide.objects.filter(account=user)
         #Traveler ==> view only
         return TravelGuide.objects.filter(availability=True)
@@ -53,6 +75,12 @@ class TravelerViewSet(viewsets.ModelViewSet):
     queryset = Traveler.objects.all()
     serializer_class = TravelerSerializer
     permission_classes = [IsAuthenticated]
+
+    def get_user_role(self):
+        user = self.request.user
+        if hasattr(user, 'userprofile'):
+            return user.userprofile.role
+        return None
 
 
 #permission Logic
