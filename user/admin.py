@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from .models import CustomUser
 
+#Custom User Admin
 class CustomUserAdmin(UserAdmin):
     model = CustomUser
     list_display = ['email', 'is_staff'] 
